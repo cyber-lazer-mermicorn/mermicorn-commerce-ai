@@ -7,6 +7,10 @@ Export all user data in standard formats.
 import csv
 import io
 import sqlite3
+from contextlib import closing
+
+
+EXPORT_TABLES = frozenset(("coins", "vehicles", "deals", "champions", "products"))
 
 
 class ExportService:
@@ -34,28 +38,21 @@ class ExportService:
         return data
 
     def export_csv(self, user_id: str, table: str) -> str:
-        """Export a table as CSV."""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-
-        try:
-            cur.execute(f"SELECT * FROM {table} WHERE owner_id = ?", (user_id,))
-            rows = cur.fetchall()
+        """Export an allowed collection; failed reads are not empty results."""
+        if table not in EXPORT_TABLES:
+            raise ValueError("Unsupported export collection")
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                f"SELECT * FROM {table} WHERE owner_id = ?", (user_id,)
+            ).fetchall()
             if not rows:
                 return ""
-
             output = io.StringIO()
             writer = csv.DictWriter(output, fieldnames=rows[0].keys())
             writer.writeheader()
-            for row in rows:
-                writer.writerow(dict(row))
-
-            conn.close()
+            writer.writerows(dict(row) for row in rows)
             return output.getvalue()
-        except Exception:
-            conn.close()
-            return ""
 
     def export_all_csv(self, user_id: str) -> dict[str, str]:
         """Export all tables as CSV."""
