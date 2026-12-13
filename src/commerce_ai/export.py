@@ -9,7 +9,6 @@ import io
 import sqlite3
 from contextlib import closing
 
-
 EXPORT_TABLES = frozenset(("coins", "vehicles", "deals", "champions", "products"))
 
 
