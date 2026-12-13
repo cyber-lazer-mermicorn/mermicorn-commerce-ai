@@ -17,7 +17,6 @@ EXPORT_SERVICES = MappingProxyType({
     "champions": "rift",
     "products": "commerce",
 })
-EXPORT_TABLES = frozenset(EXPORT_SERVICES)
 
 
 class ExportService:
