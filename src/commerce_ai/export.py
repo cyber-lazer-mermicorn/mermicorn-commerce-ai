@@ -8,8 +8,16 @@ import csv
 import io
 import sqlite3
 from contextlib import closing
+from types import MappingProxyType
 
-EXPORT_TABLES = frozenset(("coins", "vehicles", "deals", "champions", "products"))
+EXPORT_SERVICES = MappingProxyType({
+    "coins": "numismatic",
+    "vehicles": "auto",
+    "deals": "travel",
+    "champions": "rift",
+    "products": "commerce",
+})
+EXPORT_TABLES = frozenset(EXPORT_SERVICES)
 
 
 class ExportService:
@@ -38,7 +46,7 @@ class ExportService:
 
     def export_csv(self, user_id: str, table: str) -> str:
         """Export an allowed collection; failed reads are not empty results."""
-        if table not in EXPORT_TABLES:
+        if table not in EXPORT_SERVICES:
             raise ValueError("Unsupported export collection")
         with closing(sqlite3.connect(self.db_path)) as conn:
             conn.row_factory = sqlite3.Row
@@ -57,7 +65,7 @@ class ExportService:
         """Export all tables as CSV."""
         return {
             table: self.export_csv(user_id, table)
-            for table in ["coins", "vehicles", "deals", "champions", "products"]
+            for table in EXPORT_SERVICES
         }
 
     def import_json(self, user_id: str, data: dict) -> dict:
