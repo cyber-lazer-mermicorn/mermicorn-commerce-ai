@@ -324,3 +324,49 @@ class TestRateLimiting:
     def test_rate_limit_header(self, api_server):
         _, status = api_call("GET", "/health")
         assert status == 200
+
+
+class TestCSVExport:
+    @staticmethod
+    def new_owner():
+        name = f"csv_{uuid.uuid4().hex}"
+        data, status = api_call(
+            "POST", "/auth/register",
+            {"username": name, "email": f"{name}@test.com", "password": "testpass123"},
+        )
+        assert status == 200
+        return {"X-API-Key": data["user"]["api_key"]}
+
+    @pytest.mark.parametrize(
+        "table,field,fields",
+        [
+            ("coins", "name", {"year": 1889, "grade": "VF-30", "price": 52}),
+            ("vehicles", "model", {"year": 2020, "make": "Honda", "price": 18500, "mileage": 45000}),
+            ("deals", "destination", {"price": 299, "dates": "Aug 15-22", "source": "Test"}),
+            ("champions", "name", {"tier": "S+", "win_rate": 54.2}),
+            ("products", "name", {"price": 89.99, "description": "test", "tags": ["test"]}),
+        ],
+    )
+    def test_vertical_export_preserves_owner_scope(self, api_server, table, field, fields):
+        import csv
+        import io
+
+        owner = self.new_owner()
+        other = self.new_owner()
+        for headers, marker in ((owner, "mine"), (other, "other")):
+            payload = {**fields, field: marker}
+            _, status = api_call("POST", f"/api/{table}", payload, headers=headers)
+            assert status == 200
+        raw, status = api_call("GET", f"/api/export/csv/{table}", headers=owner)
+        assert status == 200
+        rows = list(csv.DictReader(io.StringIO(raw)))
+        assert [row[field] for row in rows] == ["mine"]
+
+    def test_empty_and_invalid_are_distinct(self, api_server):
+        owner = self.new_owner()
+        raw, status = api_call("GET", "/api/export/csv/products", headers=owner)
+        assert (raw, status) == ("", 200)
+        _, status = api_call("GET", "/api/export/csv/auth", headers=owner)
+        assert status == 400
+        _, status = api_call("GET", "/api/export/csv/products")
+        assert status == 401

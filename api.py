@@ -275,9 +275,14 @@ def export_json(user: dict = Depends(verify_auth)):
 
 @app.get("/api/export/csv/{table}")
 def export_csv(table: str, user: dict = Depends(verify_auth)):
-    from commerce_ai.export import export_service
+    from commerce_ai.export import EXPORT_SERVICES, ExportService
     from fastapi.responses import PlainTextResponse
-    return PlainTextResponse(export_service.export_csv(user["id"], table), media_type="text/csv")
+
+    service = EXPORT_SERVICES.get(table)
+    if service is None:
+        raise HTTPException(status_code=400, detail="Unsupported export collection")
+    exporter = ExportService(str(get_stack(service).db.db_path))
+    return PlainTextResponse(exporter.export_csv(user["id"], table), media_type="text/csv")
 
 
 @app.post("/api/import/json")
