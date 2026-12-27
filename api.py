@@ -6,7 +6,9 @@ Production API for all verticals.
 
 from __future__ import annotations
 
+import errno
 import os
+import sqlite3
 import sys
 import time
 import json
@@ -631,7 +633,36 @@ def root():
 
 @app.on_event("startup")
 def startup():
-    """Initialize database tables."""
+    """Data routes need durable storage; API documentation does not."""
+    app.state.storage_unavailable = False
+    try:
+        initialize_service_tables()
+    except (sqlite3.OperationalError, OSError) as exc:
+        # Serverless deployments cannot write into the shipped application bundle.
+        # Never redirect account or order data to ephemeral scratch storage.
+        code = getattr(exc, "sqlite_errorcode", 0) or 0
+        storage_error = (code & 0xFF) in {sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY}
+        storage_error |= getattr(exc, "errno", None) == errno.EROFS
+        if os.getenv("VERCEL") != "1" or not storage_error:
+            raise
+        app.state.storage_unavailable = True
+
+
+@app.middleware("http")
+async def require_durable_storage(request: Request, call_next):
+    if getattr(app.state, "storage_unavailable", False):
+        if request.method not in {"GET", "HEAD"} or request.url.path not in {
+            "/", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json",
+        }:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "unavailable", "detail": "Durable storage unavailable"},
+                headers={"Cache-Control": "no-store"},
+            )
+    return await call_next(request)
+
+
+def initialize_service_tables():
     for service in ["numismatic", "auto", "travel", "rift", "commerce", "auth"]:
         stack = get_stack(service)
         
