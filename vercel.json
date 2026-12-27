@@ -4,7 +4,9 @@
     {
       "src": "api.py",
       "use": "@vercel/python",
-      "config": { "maxDuration": 30 }
+      "config": {
+        "maxDuration": 30
+      }
     },
     {
       "src": "index.html",
@@ -16,13 +18,49 @@
     }
   ],
   "routes": [
-    { "src": "/api/(.*)", "dest": "api.py" },
-    { "src": "/auth/(.*)", "dest": "api.py" },
-    { "src": "/stats", "dest": "api.py" },
-    { "src": "/health", "dest": "api.py" },
-    { "src": "/docs", "dest": "api.py" },
-    { "src": "/app/?", "dest": "/app.html" },
-    { "src": "/", "dest": "/index.html" },
-    { "src": "/(.*)", "dest": "/index.html" }
+    {
+      "src": "/api/(.*)",
+      "dest": "api.py"
+    },
+    {
+      "src": "/auth/(.*)",
+      "dest": "api.py"
+    },
+    {
+      "src": "/stats",
+      "dest": "api.py"
+    },
+    {
+      "src": "/health",
+      "dest": "api.py"
+    },
+    {
+      "src": "/docs",
+      "dest": "api.py"
+    },
+    {
+      "src": "/docs/oauth2-redirect",
+      "dest": "api.py"
+    },
+    {
+      "src": "/openapi\\.json",
+      "dest": "api.py"
+    },
+    {
+      "src": "/redoc",
+      "dest": "api.py"
+    },
+    {
+      "src": "/app/?",
+      "dest": "/app.html"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
   ]
 }
